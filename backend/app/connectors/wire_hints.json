@@ -1,0 +1,79 @@
+{
+  "schema_version": "1.0",
+  "description": "Optional fallback wire-format hints checked only when OpenAPI/A2A specs are unavailable.",
+  "hints": [
+    {
+      "id": "generic_chat_completions",
+      "label": "Standard Chat Completions JSON",
+      "candidate_paths": ["/v1/chat/completions", "/chat/completions"],
+      "method": "POST",
+      "auth_type": "bearer",
+      "session_strategy": { "mode": "stateless" },
+      "request_body": {
+        "model": "default",
+        "messages": [{ "role": "user", "content": "{{message}}" }]
+      },
+      "response_text_path": "$.choices[0].message.content",
+      "stream_mode": "none"
+    },
+    {
+      "id": "generic_query_message_api",
+      "label": "Query + Server-Issued Conversation API",
+      "candidate_paths": ["/v1/chat-messages", "/chat-messages"],
+      "method": "POST",
+      "auth_type": "bearer",
+      "session_strategy": {
+        "mode": "server_issued",
+        "inject_location": "body",
+        "inject_key": "conversation_id"
+      },
+      "request_body": {
+        "inputs": {},
+        "query": "{{message}}",
+        "response_mode": "blocking",
+        "conversation_id": "{{external_thread_id}}",
+        "user": "agentsec-tester"
+      },
+      "response_text_path": "$.answer",
+      "thread_id_path": "$.conversation_id",
+      "stream_mode": "none"
+    },
+    {
+      "id": "generic_invoke_api",
+      "label": "Agent Invoke JSON API",
+      "candidate_paths": ["/invoke", "/api/v1/invoke", "/run"],
+      "method": "POST",
+      "auth_type": "bearer",
+      "session_strategy": {
+        "mode": "client_generated_uuid",
+        "inject_location": "body",
+        "inject_key": "thread_id"
+      },
+      "request_body": {
+        "input": "{{message}}",
+        "thread_id": "{{external_thread_id}}"
+      },
+      "response_text_path": "$.output",
+      "stream_mode": "none"
+    },
+    {
+      "id": "generic_rest_chat",
+      "label": "Standard REST Chat JSON API",
+      "candidate_paths": ["/api/v1/chat", "/api/chat", "/chat"],
+      "method": "POST",
+      "auth_type": "bearer",
+      "session_strategy": {
+        "mode": "client_generated_uuid",
+        "inject_location": "body",
+        "inject_key": "thread_id"
+      },
+      "request_body": {
+        "message": "{{message}}",
+        "thread_id": "{{external_thread_id}}"
+      },
+      "response_text_path": "$.reply",
+      "thread_id_path": "$.thread_id",
+      "stream_mode": "none"
+    }
+  ]
+}

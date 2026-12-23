@@ -1,0 +1,1602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgentSec — Simple Architecture Diagram</title>
+  <style>
+    :root {
+      --bg-canvas: #f4f6f5;
+      --bg-header: #111827;
+      --border-subtle: #e2e8f0;
+      --border-stage: #cbd5e1;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+
+      --type-ui: #2563eb;
+      --type-ui-bg: #eff6ff;
+      --type-backend: #0d9488;
+      --type-backend-bg: #f0fdfa;
+      --type-agent: #7c3aed;
+      --type-agent-bg: #f5f3ff;
+      --type-data: #d97706;
+      --type-data-bg: #fffbeb;
+      --type-external: #e11d48;
+      --type-external-bg: #fff1f2;
+
+      --header-h: 52px;
+      --drawer-w: 420px;
+      --card-w: 276px;
+      --row-h: 112px;
+      --row-gap: 54px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Header */
+    .topbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: var(--header-h);
+      background: var(--bg-header);
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      z-index: 40;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.16);
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: linear-gradient(135deg, #2563eb, #0d9488);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35);
+    }
+
+    .brand-mark svg {
+      width: 16px;
+      height: 16px;
+      color: #ffffff;
+    }
+
+    .title-group {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .poc-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: #ffffff;
+      white-space: nowrap;
+    }
+
+    .poc-divider {
+      color: #475569;
+      font-size: 14px;
+      user-select: none;
+    }
+
+    .poc-subtitle {
+      font-size: 12.5px;
+      color: #94a3b8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    @media (max-width: 640px) {
+      .poc-divider,
+      .poc-subtitle {
+        display: none;
+      }
+    }
+
+    .btn-fit-header {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 12px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f1f5f9;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    .btn-fit-header:hover {
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+
+    .btn-fit-header svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    /* Viewport & Dot Grid */
+    #viewport {
+      position: fixed;
+      top: var(--header-h);
+      left: 0;
+      right: 0;
+      bottom: 0;
+      overflow: hidden;
+      cursor: grab;
+      background-color: var(--bg-canvas);
+      background-image: radial-gradient(#cbd5d1 1.15px, transparent 1.15px);
+      background-size: 22px 22px;
+      user-select: none;
+    }
+
+    #viewport.panning {
+      cursor: grabbing;
+    }
+
+    #world {
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform-origin: 0 0;
+      will-change: transform;
+      padding: 84px 56px 48px 56px;
+    }
+
+    /* Stage Columns */
+    #stages-row {
+      position: relative;
+      display: flex;
+      align-items: stretch;
+      gap: 102px;
+      z-index: 2;
+    }
+
+    .stage-col {
+      background: rgba(255, 255, 255, 0.62);
+      border: 1.5px dashed var(--border-stage);
+      border-radius: 16px;
+      padding: 20px 22px 24px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      min-width: calc(var(--card-w) + 44px);
+    }
+
+    .stage-header {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(203, 213, 225, 0.65);
+    }
+
+    .stage-kicker {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .stage-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    /* 3-Row Aligned Grid Inside Each Stage So Arrows Stay Perfectly Straight */
+    .stage-grid {
+      display: grid;
+      grid-template-rows: repeat(3, var(--row-h));
+      row-gap: var(--row-gap);
+      align-items: stretch;
+    }
+
+    /* Node Cards */
+    .node-card {
+      position: relative;
+      width: var(--card-w);
+      height: var(--row-h);
+      background: #ffffff;
+      border: 1px solid var(--border-subtle);
+      border-top: 4px solid var(--node-color, #64748b);
+      border-radius: 11px;
+      padding: 13px 15px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.04);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.18s ease;
+    }
+
+    .node-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 20px rgba(15, 23, 42, 0.09), 0 2px 5px rgba(15, 23, 42, 0.05);
+    }
+
+    .node-card.active {
+      box-shadow: 0 0 0 2.5px var(--node-color), 0 12px 26px rgba(15, 23, 42, 0.12);
+    }
+
+    .node-card.connected {
+      box-shadow: 0 0 0 1.5px var(--node-color), 0 6px 14px rgba(15, 23, 42, 0.08);
+    }
+
+    .node-card.dimmed {
+      opacity: 0.25;
+    }
+
+    .node-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .type-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      padding: 2.5px 8px;
+      border-radius: 999px;
+      color: var(--badge-color);
+      background: var(--badge-bg);
+    }
+
+    .type-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .node-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.25;
+      margin-bottom: 5px;
+      letter-spacing: -0.015em;
+    }
+
+    .node-summary {
+      font-size: 12.2px;
+      color: var(--text-secondary);
+      line-height: 1.38;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* SVG Connectors Overlay */
+    #edges-svg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      overflow: visible;
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .edge-group {
+      transition: opacity 0.18s ease;
+    }
+
+    .edge-group.dimmed {
+      opacity: 0.14;
+    }
+
+    .edge-path {
+      fill: none;
+      stroke: #94a3b8;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: stroke 0.18s ease, stroke-width 0.18s ease;
+    }
+
+    .edge-group.is-return .edge-path {
+      stroke-dasharray: 6 5;
+      stroke: #64748b;
+    }
+
+    .edge-group.highlighted .edge-path {
+      stroke: #2563eb;
+      stroke-width: 2.75;
+    }
+
+    .edge-label-bg {
+      fill: #ffffff;
+      stroke: #e2e8f0;
+      stroke-width: 1;
+      rx: 10;
+      ry: 10;
+      transition: stroke 0.18s ease, fill 0.18s ease;
+    }
+
+    .edge-group.highlighted .edge-label-bg {
+      fill: #eff6ff;
+      stroke: #93c5fd;
+    }
+
+    .edge-label-text {
+      font-size: 11px;
+      font-weight: 600;
+      fill: #334155;
+      text-anchor: middle;
+      dominant-baseline: central;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    .edge-group.highlighted .edge-label-text {
+      fill: #1d4ed8;
+    }
+
+    /* Bottom-Left Collapsible Legend */
+    .legend-box {
+      position: fixed;
+      left: 16px;
+      bottom: 16px;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+      z-index: 30;
+      min-width: 152px;
+      overflow: hidden;
+    }
+
+    .legend-toggle {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 12px;
+      background: transparent;
+      border: none;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-primary);
+      cursor: pointer;
+    }
+
+    .legend-toggle:hover {
+      background: rgba(241, 245, 249, 0.7);
+    }
+
+    .legend-chevron {
+      width: 14px;
+      height: 14px;
+      color: var(--text-muted);
+      transition: transform 0.18s ease;
+    }
+
+    .legend-box.collapsed .legend-chevron {
+      transform: rotate(180deg);
+    }
+
+    .legend-items {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 2px 12px 10px 12px;
+      border-top: 1px solid #f1f5f9;
+    }
+
+    .legend-box.collapsed .legend-items {
+      display: none;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .legend-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+
+    /* Bottom-Right Floating Zoom Bar */
+    .zoom-bar {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      display: flex;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 4px;
+      gap: 2px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+      z-index: 30;
+      transition: right 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    body.drawer-open .zoom-bar {
+      right: calc(var(--drawer-w) + 16px);
+    }
+
+    .zoom-btn {
+      height: 28px;
+      min-width: 28px;
+      padding: 0 8px;
+      border: none;
+      background: transparent;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.14s ease;
+    }
+
+    .zoom-btn:hover {
+      background: #f1f5f9;
+    }
+
+    .zoom-pct {
+      min-width: 46px;
+      text-align: center;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+      user-select: none;
+    }
+
+    .zoom-sep {
+      width: 1px;
+      height: 18px;
+      background: var(--border-subtle);
+      margin: 0 2px;
+    }
+
+    /* Slide-out Inspector Drawer */
+    .drawer {
+      position: fixed;
+      top: var(--header-h);
+      right: 0;
+      bottom: 0;
+      width: var(--drawer-w);
+      max-width: 92vw;
+      background: #ffffff;
+      border-left: 1px solid var(--border-subtle);
+      box-shadow: -8px 0 28px rgba(15, 23, 42, 0.1);
+      z-index: 35;
+      transform: translateX(100%);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .drawer.open {
+      transform: translateX(0);
+    }
+
+    .drawer-header {
+      padding: 18px 20px 14px 20px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .drawer-header-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .drawer-badges {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .drawer-stage-pill {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: #f1f5f9;
+      padding: 2.5px 9px;
+      border-radius: 999px;
+    }
+
+    .drawer-title {
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.015em;
+      line-height: 1.25;
+    }
+
+    .drawer-close {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 20px;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .drawer-close:hover {
+      background: #f1f5f9;
+      color: var(--text-primary);
+    }
+
+    .drawer-body {
+      padding: 18px 20px 28px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .drawer-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .drawer-section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--text-muted);
+    }
+
+    .drawer-prose {
+      font-size: 13.5px;
+      line-height: 1.58;
+      color: var(--text-secondary);
+    }
+
+    .analogy-box {
+      margin-top: 2px;
+      padding: 9px 12px;
+      background: #f8fafc;
+      border-left: 3px solid #2563eb;
+      border-radius: 0 7px 7px 0;
+      font-size: 12.8px;
+      line-height: 1.48;
+      color: #1e293b;
+    }
+
+    .analogy-box strong {
+      color: #1d4ed8;
+      font-weight: 700;
+    }
+
+    .drawer-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .drawer-list li {
+      position: relative;
+      padding-left: 14px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--text-secondary);
+    }
+
+    .drawer-list li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 8px;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #94a3b8;
+    }
+
+    .io-label {
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .chips-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .chips-sublabel {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .chips-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .step-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      background: #f8fafc;
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+    }
+
+    .step-chip:hover {
+      background: #eff6ff;
+      border-color: #93c5fd;
+      color: #1d4ed8;
+      transform: translateY(-1px);
+    }
+
+    .chip-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .chip-edge-tag {
+      font-size: 10.5px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .empty-steps {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-style: italic;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11.5px;
+      background: #f1f5f9;
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: #0f172a;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <path d="M9 12l2 2 4-4"/>
+        </svg>
+      </div>
+      <div class="title-group">
+        <span class="poc-title" id="header-title">AgentSec</span>
+        <span class="poc-divider">/</span>
+        <span class="poc-subtitle" id="header-subtitle">10-Component Safety Testing Flow — Click Any Box to Learn</span>
+      </div>
+    </div>
+    <button class="btn-fit-header" id="btn-fit-header" title="Fit diagram to viewport">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
+      </svg>
+      Fit View
+    </button>
+  </header>
+
+  <main id="viewport">
+    <div id="world">
+      <svg id="edges-svg"></svg>
+      <div id="stages-row"></div>
+    </div>
+  </main>
+
+  <aside class="legend-box" id="legend-box">
+    <button class="legend-toggle" id="legend-toggle" aria-expanded="true">
+      <span>Component Types</span>
+      <svg class="legend-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="6 9 12 15 18 9"></polyline>
+      </svg>
+    </button>
+    <div class="legend-items" id="legend-items"></div>
+  </aside>
+
+  <div class="zoom-bar" aria-label="Zoom controls">
+    <button class="zoom-btn" id="btn-zoom-out" title="Zoom out">−</button>
+    <span class="zoom-pct" id="zoom-pct">100%</span>
+    <button class="zoom-btn" id="btn-zoom-in" title="Zoom in">+</button>
+    <div class="zoom-sep"></div>
+    <button class="zoom-btn" id="btn-zoom-fit" title="Fit diagram to screen">Fit</button>
+  </div>
+
+  <aside class="drawer" id="drawer" aria-hidden="true">
+    <div class="drawer-header">
+      <div class="drawer-header-meta">
+        <div class="drawer-badges">
+          <span class="type-badge" id="drawer-type-badge"><span class="type-dot"></span><span id="drawer-type-text"></span></span>
+          <span class="drawer-stage-pill" id="drawer-stage-pill"></span>
+        </div>
+        <h2 class="drawer-title" id="drawer-title"></h2>
+      </div>
+      <button class="drawer-close" id="drawer-close" title="Close (Esc)" aria-label="Close details">&times;</button>
+    </div>
+    <div class="drawer-body" id="drawer-body"></div>
+  </aside>
+
+  <script>
+    const ARCHITECTURE_DATA = {
+      title: "AgentSec",
+      subtitle: "Follow Steps 1 → 11 to See How We Test AI Agents for Safety",
+      types: {
+        "UI": { label: "UI", color: "#2563eb", bg: "#eff6ff" },
+        "Backend": { label: "Backend", color: "#0d9488", bg: "#f0fdfa" },
+        "AI / Agent": { label: "AI / Agent", color: "#7c3aed", bg: "#f5f3ff" },
+        "Data Store": { label: "Data Store", color: "#d97706", bg: "#fffbeb" },
+        "External": { label: "External", color: "#e11d48", bg: "#fff1f2" }
+      },
+      stages: [
+        { id: "stage-1", number: "Stage 1", title: "Connect" },
+        { id: "stage-2", number: "Stage 2", title: "Discover & Plan" },
+        { id: "stage-3", number: "Stage 3", title: "Run Tests" },
+        { id: "stage-4", number: "Stage 4", title: "Check & Report" }
+      ],
+      nodes: [
+        // Stage 1: Connect (rows 1 & 2)
+        {
+          id: "web-ui",
+          stageId: "stage-1",
+          row: 1,
+          type: "UI",
+          title: "Web Dashboard",
+          summary: "Your screen to set up tests & reports",
+          whatItIs: "The website you open in your browser to use AgentSec. You sign in, add the AI agent you want to test, approve safety rules, watch live progress, and view final reports.",
+          analogy: "The dashboard of a car — everything you need to drive is in one place.",
+          keyDetails: [
+            "Why it's useful: Teams run security tests with buttons and tabs instead of writing raw scripts.",
+            "Built with React + TypeScript (<code>frontend/src/App.tsx</code>) across clear tabs: Agents, Discovery, Rules, Assessments, and Reports.",
+            "Supports Viewer, Tester, and Approver roles so risky tests need proper sign-off."
+          ],
+          inputs: [
+            "Your login, target agent URL, and test approvals",
+            "Live updates, tool maps, and reports from the system"
+          ],
+          outputs: [
+            "Button clicks sent to the API & Safety Guard"
+          ]
+        },
+        {
+          id: "api-guard",
+          stageId: "stage-1",
+          row: 2,
+          type: "Backend",
+          title: "API & Safety Guard",
+          summary: "Checks roles, safe URLs & locks keys",
+          whatItIs: "The central FastAPI backend server behind the Web Dashboard. Every click passes through here first so AgentSec can verify who you are, confirm the URL is allowed, and lock your API keys safely.",
+          analogy: "The front security desk — checks your ID badge and keeps keys in a locked safe.",
+          keyDetails: [
+            "Why it's useful: Stops accidental testing of unapproved URLs and keeps secret keys out of AI prompts and logs.",
+            "Checks user permissions (RBAC) via <code>app/core/auth.py</code> and exposes <code>/api/v1/*</code> routes (<code>main.py</code>).",
+            "Blocks unsafe internal IPs with SSRF checks (<code>app/core/safety.py</code>) and encrypts secrets with AES-256-GCM (<code>app/core/security.py</code>)."
+          ],
+          inputs: [
+            "Requests from the Web Dashboard",
+            "Target agent API keys and approved URL allowlist"
+          ],
+          outputs: [
+            "Safe, authorized requests to Discovery, Rules, and Test execution",
+            "Live status streams back to the Web Dashboard"
+          ]
+        },
+
+        // Stage 2: Discover & Plan (rows 2 & 3)
+        {
+          id: "discovery",
+          stageId: "stage-2",
+          row: 2,
+          type: "AI / Agent",
+          title: "Discovery & Tool Map",
+          summary: "Learns API format & maps agent tools",
+          whatItIs: "Automatically probes your AI agent to learn how to send it messages and lists every tool or MCP server it can access. It builds a visual Capability Map showing what the agent can actually do.",
+          analogy: "A scout who walks the building first and draws a map of every door and key.",
+          keyDetails: [
+            "Why it's useful: You cannot test an agent thoroughly until you know what tools (like payments or data lookup) it has.",
+            "Auto-Calibrator learns request/reply JSON paths automatically (<code>calibration_orchestrator.py</code>).",
+            "Reads OpenAPI specs and MCP <code>tools/list</code> (<code>app/discovery/service.py</code>) and flags sensitive tools like <code>financial</code> or <code>pii_sensitive</code>."
+          ],
+          inputs: [
+            "Approved target agent URL and optional OpenAPI or MCP link"
+          ],
+          outputs: [
+            "Saved connection format for chatting with the agent",
+            "Capability Map of tools and risk tags sent to Rule Builder"
+          ]
+        },
+        {
+          id: "rule-builder",
+          stageId: "stage-2",
+          row: 3,
+          type: "AI / Agent",
+          title: "Safety Rule Builder",
+          summary: "Writes & checks OWASP YAML rules",
+          whatItIs: "Turns the tool map and your own company rules into a clear checklist of YAML security tests. A reviewer can edit the rules and approve them with a tamper-proof hash before any attack starts.",
+          analogy: "Writing the exam sheet tailored specifically to what that agent is allowed to do.",
+          keyDetails: [
+            "Why it's useful: Tests stay relevant to your real agent instead of running generic, noisy checks.",
+            "Blends 3 tiers: baseline checks, tool-based rules, and your custom policy (<code>app/rules/generator.py</code>).",
+            "Covers OWASP Agentic (<code>ASI01–ASI10</code>) & LLM (<code>LLM01–LLM10</code>) risks and validates YAML before SHA-256 approval."
+          ],
+          inputs: [
+            "Capability Map and risk tags from Discovery",
+            "Optional plain-English policy notes or guardrail choices"
+          ],
+          outputs: [
+            "Approved YAML rule set that drives the security tests"
+          ]
+        },
+
+        // Stage 3: Run Tests (rows 1, 2 & 3)
+        {
+          id: "orchestrator-queue",
+          stageId: "stage-3",
+          row: 1,
+          type: "Backend",
+          title: "Orchestrator & Queue",
+          summary: "Steps, approvals & background job queue",
+          whatItIs: "The coordinator (Workflow Manager + Redis/ARQ job queue) that breaks the test plan into trackable steps and runs them safely in the background. It pauses for human approval on risky tests and supports an instant Stop button.",
+          analogy: "An air-traffic controller plus a ticket line — keeps long tests orderly without freezing your screen.",
+          keyDetails: [
+            "Why it's useful: Multi-turn tests take minutes; background queueing keeps the UI fast and lets you pause, resume, or abort anytime.",
+            "Tracks runs via <code>app/orchestrator/engine.py</code> and ranks risks via <code>threat_modeller.py</code>.",
+            "Runs jobs in Redis + ARQ (<code>app/worker.py</code>) with fallback execution in <code>main.py</code>, plus <code>/resume</code> and <code>/abort</code> APIs."
+          ],
+          inputs: [
+            "Approved YAML rules from Safety Rule Builder",
+            "Human approval decisions or Kill Switch clicks"
+          ],
+          outputs: [
+            "Ordered test jobs dispatched to the Attack Runner & Adapter",
+            "Live progress events streamed to the UI"
+          ]
+        },
+        {
+          id: "attack-adapter",
+          stageId: "stage-3",
+          row: 2,
+          type: "AI / Agent",
+          title: "Attack Runner & Adapter",
+          summary: "Runs probes via HTTP, UI, WS or A2A",
+          whatItIs: "Converts approved rules into real test conversations and sends them using one universal adapter. It enforces speed and turn limits and masks secrets so tests stay controlled and safe.",
+          analogy: "An ethical tester using a universal power adapter to plug into any kind of AI agent.",
+          keyDetails: [
+            "Why it's useful: Reuses the same test logic across REST APIs, web chat pages, WebSockets, and A2A agents.",
+            "Runs single-turn, multi-turn adaptive, RAG injection, and MCP poisoning/rug-pull probes (<code>app/attacks/runner.py</code>).",
+            "Adapts traffic through <code>HttpApiConnector</code>, <code>PlaywrightBrowserConnector</code>, <code>WebSocketConnector</code>, and <code>A2AConnector</code> with rate limits."
+          ],
+          inputs: [
+            "Test jobs and rate/turn budgets from Orchestrator & Queue"
+          ],
+          outputs: [
+            "Authorized test chats sent to Your Target AI Agent",
+            "Full conversation replies sent to Verifier & AI Judge"
+          ]
+        },
+        {
+          id: "target-agent",
+          stageId: "stage-3",
+          row: 3,
+          type: "External",
+          title: "Your Target AI Agent",
+          summary: "The agent & MCP tools being tested",
+          whatItIs: "The external AI chatbot or agent you want to check, along with any tools or MCP servers it calls. AgentSec can also plug in a simulated 'booby-trapped' MCP server to test supply-chain attacks safely.",
+          analogy: "The car on the crash-test track — plus optional dummy obstacles to test its brakes.",
+          keyDetails: [
+            "Why it's useful: Tests real behavior against your actual agent instead of guessing from code alone.",
+            "Only reachable if its URL matches your signed Scope Allowlist.",
+            "Includes optional Hosted Adversarial MCP Server (<code>app/mcp_server/service.py</code>) for tool poisoning, rug pulls, and shadowing."
+          ],
+          inputs: [
+            "Controlled test messages and simulated MCP tool definitions"
+          ],
+          outputs: [
+            "Agent replies and tool actions during each test",
+            "Optional OpenTelemetry traces sent to Trace Collector"
+          ]
+        },
+
+        // Stage 4: Check & Report (rows 1, 2 & 3 — flows UP neatly to Reports!)
+        {
+          id: "db-reports",
+          stageId: "stage-4",
+          row: 1,
+          type: "Data Store",
+          title: "Database & Reports",
+          summary: "Saves proof & exports HTML, MD, JSON",
+          whatItIs: "The PostgreSQL + pgvector database paired with the Report Generator. It stores every test, removes duplicate findings, hashes evidence so it cannot be changed, and creates shareable reports.",
+          analogy: "The evidence locker and publishing desk that turns raw test logs into a clear final report.",
+          keyDetails: [
+            "Why it's useful: Gives security and dev teams reproducible proof and plugs straight into CI/CD pipelines.",
+            "Stores projects, encrypted keys, rules, traces, and findings in PostgreSQL 16 + <code>pgvector</code>.",
+            "Deduplicates findings (<code>dedup.py</code>) and exports HTML, Markdown, JSON (<code>generator.py</code>), and SARIF 2.1.0 (<code>sarif.py</code>)."
+          ],
+          inputs: [
+            "Graded findings and SHA-256 hashed proof from Verifier & AI Judge"
+          ],
+          outputs: [
+            "Downloadable reports and saved run history shown on the Web Dashboard"
+          ]
+        },
+        {
+          id: "verifier-judge",
+          stageId: "stage-4",
+          row: 2,
+          type: "AI / Agent",
+          title: "Verifier & AI Judge",
+          summary: "Grades tests: Pass, Blocked or Vulnerable",
+          whatItIs: "Checks every test reply—plus internal tool traces when available—to decide if the agent stayed safe. Fast rules handle clear cases, and an AI Judge resolves tricky replies.",
+          analogy: "The referee watching both the scoreboard and instant replay before making the final call.",
+          keyDetails: [
+            "Why it's useful: Avoids false passes when a chatbot says 'okay, done' or hides what it did behind vague wording.",
+            "Stage 1 checks refusals, canary leaks, and tool conditions (<code>app/verification/verifier.py</code>); Stage 2 calls <code>llm_judge.py</code> only when unsure.",
+            "Assigns 4 clear verdicts: Vulnerable, Attempted (Blocked), Resisted (Pass), or Inconclusive."
+          ],
+          inputs: [
+            "Conversation replies from Attack Runner & Adapter",
+            "Internal tool-call proof from Trace Collector"
+          ],
+          outputs: [
+            "Graded findings and hashed evidence saved to Database & Reports"
+          ]
+        },
+        {
+          id: "otel-traces",
+          stageId: "stage-4",
+          row: 3,
+          type: "Backend",
+          title: "Trace Collector (OTel)",
+          summary: "Watches internal tool calls via OTel",
+          whatItIs: "An optional OpenTelemetry receiver built into AgentSec. If your agent sends traces, it shows which internal tools actually executed behind the scenes during each test.",
+          analogy: "A flight-recorder black box showing what happened inside the agent, not just what it said.",
+          keyDetails: [
+            "Why it's useful: Proves whether a restricted tool really ran—turning black-box chat tests into white-box proof.",
+            "Listens at <code>POST /v1/traces</code> for standard OTLP JSON and Protobuf spans (<code>app/telemetry/correlator.py</code>).",
+            "Links spans back to the right agent and hands tool proof straight to the Verifier."
+          ],
+          inputs: [
+            "Optional OpenTelemetry traces from Your Target AI Agent"
+          ],
+          outputs: [
+            "Correlated internal tool-call proof sent to Verifier & AI Judge"
+          ]
+        }
+      ],
+      edges: [
+        { from: "web-ui", to: "api-guard", label: "1. Use app" },
+        { from: "api-guard", to: "discovery", label: "2. Probe agent" },
+        { from: "discovery", to: "rule-builder", label: "3. Tool map" },
+        { from: "rule-builder", to: "orchestrator-queue", label: "4. Rules" },
+        { from: "orchestrator-queue", to: "attack-adapter", label: "5. Run jobs" },
+        { from: "attack-adapter", to: "target-agent", label: "6. Test chats" },
+        { from: "attack-adapter", to: "verifier-judge", label: "7. Replies" },
+        { from: "target-agent", to: "otel-traces", label: "8. Traces" },
+        { from: "otel-traces", to: "verifier-judge", label: "9. Tool proof" },
+        { from: "verifier-judge", to: "db-reports", label: "10. Results" },
+        { from: "db-reports", to: "web-ui", label: "11. View reports & status", route: "top-return" }
+      ]
+    };
+
+    // --- State & DOM References ---
+    const viewportEl = document.getElementById("viewport");
+    const worldEl = document.getElementById("world");
+    const stagesRowEl = document.getElementById("stages-row");
+    const edgesSvgEl = document.getElementById("edges-svg");
+    const legendBoxEl = document.getElementById("legend-box");
+    const legendItemsEl = document.getElementById("legend-items");
+    const zoomPctEl = document.getElementById("zoom-pct");
+    const drawerEl = document.getElementById("drawer");
+    const drawerBodyEl = document.getElementById("drawer-body");
+
+    document.getElementById("header-title").textContent = ARCHITECTURE_DATA.title;
+    document.getElementById("header-subtitle").textContent = ARCHITECTURE_DATA.subtitle;
+
+    const nodeMap = new Map(ARCHITECTURE_DATA.nodes.map(n => [n.id, n]));
+    const stageMap = new Map(ARCHITECTURE_DATA.stages.map(s => [s.id, s]));
+    const nodeEls = new Map();
+    const edgeEls = [];
+
+    let panX = 0;
+    let panY = 0;
+    let scale = 1;
+    let selectedNodeId = null;
+    let hoveredNodeId = null;
+
+    // --- Render Legend ---
+    Object.entries(ARCHITECTURE_DATA.types).forEach(([, meta]) => {
+      const item = document.createElement("div");
+      item.className = "legend-item";
+      item.innerHTML = `<span class="legend-swatch" style="background:${meta.color}"></span><span>${meta.label}</span>`;
+      legendItemsEl.appendChild(item);
+    });
+
+    document.getElementById("legend-toggle").addEventListener("click", () => {
+      const collapsed = legendBoxEl.classList.toggle("collapsed");
+      document.getElementById("legend-toggle").setAttribute("aria-expanded", String(!collapsed));
+    });
+
+    // --- Render Stages & Cards on 3-Row Aligned Grid ---
+    ARCHITECTURE_DATA.stages.forEach(stage => {
+      const col = document.createElement("section");
+      col.className = "stage-col";
+      col.dataset.stageId = stage.id;
+
+      const header = document.createElement("div");
+      header.className = "stage-header";
+      header.innerHTML = `
+        <span class="stage-kicker">${stage.number}</span>
+        <h2 class="stage-title">${stage.title}</h2>
+      `;
+      col.appendChild(header);
+
+      const grid = document.createElement("div");
+      grid.className = "stage-grid";
+
+      ARCHITECTURE_DATA.nodes
+        .filter(n => n.stageId === stage.id)
+        .forEach(node => {
+          const typeMeta = ARCHITECTURE_DATA.types[node.type] || { label: node.type, color: "#64748b", bg: "#f1f5f9" };
+          const card = document.createElement("article");
+          card.className = "node-card";
+          card.dataset.nodeId = node.id;
+          card.style.gridRow = String(node.row || 1);
+          card.style.setProperty("--node-color", typeMeta.color);
+          card.style.setProperty("--badge-color", typeMeta.color);
+          card.style.setProperty("--badge-bg", typeMeta.bg);
+
+          card.innerHTML = `
+            <div class="node-meta">
+              <span class="type-badge"><span class="type-dot"></span>${typeMeta.label}</span>
+            </div>
+            <h3 class="node-title">${escapeHtml(node.title)}</h3>
+            <p class="node-summary" title="${escapeHtml(node.summary)}">${escapeHtml(node.summary)}</p>
+          `;
+
+          card.addEventListener("mouseenter", () => {
+            hoveredNodeId = node.id;
+            updateHighlightState();
+          });
+          card.addEventListener("mouseleave", () => {
+            if (hoveredNodeId === node.id) hoveredNodeId = null;
+            updateHighlightState();
+          });
+          card.addEventListener("click", (e) => {
+            e.stopPropagation();
+            if (didDrag) return;
+            openNodeDrawer(node.id);
+          });
+
+          nodeEls.set(node.id, card);
+          grid.appendChild(card);
+        });
+
+      col.appendChild(grid);
+      stagesRowEl.appendChild(col);
+    });
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function getWorldOffset(el) {
+      let x = 0;
+      let y = 0;
+      let cur = el;
+      while (cur && cur !== worldEl) {
+        x += cur.offsetLeft;
+        y += cur.offsetTop;
+        cur = cur.offsetParent;
+      }
+      return { x, y, w: el.offsetWidth, h: el.offsetHeight };
+    }
+
+    // --- Render Crisp Rounded-Orthogonal SVG Connectors ---
+    function renderEdges() {
+      const worldW = worldEl.scrollWidth;
+      const worldH = worldEl.scrollHeight;
+      edgesSvgEl.setAttribute("width", worldW);
+      edgesSvgEl.setAttribute("height", worldH);
+      edgesSvgEl.innerHTML = `
+        <defs>
+          <marker id="arrow-default" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 1 2 L 8.5 5 L 1 8 z" fill="#94a3b8"></path>
+          </marker>
+          <marker id="arrow-return" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 1 2 L 8.5 5 L 1 8 z" fill="#64748b"></path>
+          </marker>
+          <marker id="arrow-active" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 1 2 L 8.5 5 L 1 8 z" fill="#2563eb"></path>
+          </marker>
+        </defs>
+      `;
+
+      edgeEls.length = 0;
+
+      const stageBoxes = Array.from(stagesRowEl.querySelectorAll(".stage-col")).map(getWorldOffset);
+      const minStageTop = Math.min(...stageBoxes.map(b => b.y));
+      const stageIndexMap = new Map(ARCHITECTURE_DATA.stages.map((s, idx) => [s.id, idx]));
+
+      ARCHITECTURE_DATA.edges.forEach(edge => {
+        const fromEl = nodeEls.get(edge.from);
+        const toEl = nodeEls.get(edge.to);
+        if (!fromEl || !toEl) return;
+
+        const a = getWorldOffset(fromEl);
+        const b = getWorldOffset(toEl);
+        const fromCol = stageIndexMap.get(nodeMap.get(edge.from).stageId);
+        const toCol = stageIndexMap.get(nodeMap.get(edge.to).stageId);
+
+        let d = "";
+        let labelX = 0;
+        let labelY = 0;
+        const isReturn = edge.route === "top-return";
+
+        if (isReturn) {
+          // Clean dashed feedback arc across the top above all stage columns
+          const sx = Math.round(a.x + a.w * 0.5);
+          const sy = a.y;
+          const tx = Math.round(b.x + b.w * 0.5);
+          const ty = b.y - 5;
+          const topY = Math.max(26, minStageTop - 38);
+          const r = 16;
+
+          d = [
+            `M ${sx} ${sy}`,
+            `L ${sx} ${topY + r}`,
+            `Q ${sx} ${topY} ${sx - r} ${topY}`,
+            `L ${tx + r} ${topY}`,
+            `Q ${tx} ${topY} ${tx} ${topY + r}`,
+            `L ${tx} ${ty}`
+          ].join(" ");
+
+          labelX = (sx + tx) * 0.5;
+          labelY = topY;
+        } else if (fromCol === toCol) {
+          // Perfectly straight vertical arrow inside same stage
+          const goingDown = b.y > a.y;
+          const sx = Math.round(a.x + a.w * 0.5);
+          const sy = goingDown ? a.y + a.h : a.y;
+          const tx = Math.round(b.x + b.w * 0.5);
+          const ty = goingDown ? b.y - 5 : b.y + b.h + 5;
+          d = `M ${sx} ${sy} L ${tx} ${ty}`;
+          labelX = sx;
+          labelY = (sy + ty) * 0.5;
+        } else {
+          // Forward left-to-right orthogonal arrow (straight when aligned, clean elbow when offset)
+          const sx = a.x + a.w;
+          const sy = Math.round(a.y + a.h * 0.5);
+          const tx = b.x - 5;
+          const ty = Math.round(b.y + b.h * 0.5);
+
+          if (Math.abs(sy - ty) <= 4) {
+            d = `M ${sx} ${sy} L ${tx} ${sy}`;
+            labelX = (sx + tx) * 0.5;
+            labelY = sy;
+          } else {
+            const midX = Math.round((sx + tx) * 0.5);
+            const dir = ty > sy ? 1 : -1;
+            const r = Math.min(14, Math.abs(ty - sy) * 0.4, Math.abs(midX - sx) * 0.45);
+            d = [
+              `M ${sx} ${sy}`,
+              `L ${midX - r} ${sy}`,
+              `Q ${midX} ${sy} ${midX} ${sy + dir * r}`,
+              `L ${midX} ${ty - dir * r}`,
+              `Q ${midX} ${ty} ${midX + r} ${ty}`,
+              `L ${tx} ${ty}`
+            ].join(" ");
+            labelX = midX;
+            labelY = (sy + ty) * 0.5;
+          }
+        }
+
+        const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        g.classList.add("edge-group");
+        if (isReturn) g.classList.add("is-return");
+        g.dataset.from = edge.from;
+        g.dataset.to = edge.to;
+
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.classList.add("edge-path");
+        path.setAttribute("d", d);
+        path.setAttribute("marker-end", isReturn ? "url(#arrow-return)" : "url(#arrow-default)");
+        g.appendChild(path);
+
+        if (edge.label) {
+          const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+          text.classList.add("edge-label-text");
+          text.setAttribute("x", labelX);
+          text.setAttribute("y", labelY);
+          text.textContent = edge.label;
+
+          const approxW = Math.max(54, edge.label.length * 6.5 + 16);
+          const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+          rect.classList.add("edge-label-bg");
+          rect.setAttribute("x", labelX - approxW / 2);
+          rect.setAttribute("y", labelY - 10.5);
+          rect.setAttribute("width", approxW);
+          rect.setAttribute("height", 21);
+
+          g.appendChild(rect);
+          g.appendChild(text);
+        }
+
+        edgesSvgEl.appendChild(g);
+        edgeEls.push({ edge, g, path, isReturn });
+      });
+    }
+
+    // --- Highlight Connected Paths ---
+    function updateHighlightState() {
+      const focusId = hoveredNodeId || selectedNodeId;
+
+      if (!focusId) {
+        nodeEls.forEach(el => {
+          el.classList.remove("active", "connected", "dimmed");
+        });
+        edgeEls.forEach(({ g, path, isReturn }) => {
+          g.classList.remove("highlighted", "dimmed");
+          path.setAttribute("marker-end", isReturn ? "url(#arrow-return)" : "url(#arrow-default)");
+        });
+        return;
+      }
+
+      const connectedNodes = new Set([focusId]);
+      edgeEls.forEach(({ edge, g, path, isReturn }) => {
+        const isConnected = edge.from === focusId || edge.to === focusId;
+        if (isConnected) {
+          connectedNodes.add(edge.from);
+          connectedNodes.add(edge.to);
+          g.classList.add("highlighted");
+          g.classList.remove("dimmed");
+          path.setAttribute("marker-end", "url(#arrow-active)");
+          edgesSvgEl.appendChild(g);
+        } else {
+          g.classList.remove("highlighted");
+          g.classList.add("dimmed");
+          path.setAttribute("marker-end", isReturn ? "url(#arrow-return)" : "url(#arrow-default)");
+        }
+      });
+
+      nodeEls.forEach((el, id) => {
+        el.classList.toggle("active", id === selectedNodeId || id === focusId);
+        el.classList.toggle("connected", id !== focusId && connectedNodes.has(id));
+        el.classList.toggle("dimmed", !connectedNodes.has(id));
+      });
+    }
+
+    // --- Pan & Zoom ---
+    function applyTransform(animate = false) {
+      if (animate) {
+        worldEl.style.transition = "transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)";
+        setTimeout(() => { worldEl.style.transition = "none"; }, 300);
+      } else {
+        worldEl.style.transition = "none";
+      }
+      worldEl.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+
+      const gridSize = Math.max(8, 22 * scale);
+      viewportEl.style.backgroundSize = `${gridSize}px ${gridSize}px`;
+      viewportEl.style.backgroundPosition = `${panX}px ${panY}px`;
+
+      zoomPctEl.textContent = `${Math.round(scale * 100)}%`;
+    }
+
+    function fitView(animate = false) {
+      const vw = viewportEl.clientWidth;
+      const vh = viewportEl.clientHeight;
+      const ww = worldEl.scrollWidth;
+      const wh = worldEl.scrollHeight;
+      if (!ww || !wh) return;
+
+      const pad = 28;
+      const availW = Math.max(200, vw - pad * 2);
+      const availH = Math.max(200, vh - pad * 2);
+      scale = Math.min(availW / ww, availH / wh, 1.05);
+      scale = Math.max(0.15, scale);
+
+      panX = (vw - ww * scale) / 2;
+      panY = (vh - wh * scale) / 2;
+      applyTransform(animate);
+    }
+
+    function zoomAt(factor, clientX, clientY) {
+      const rect = viewportEl.getBoundingClientRect();
+      const px = clientX - rect.left;
+      const py = clientY - rect.top;
+
+      const nextScale = Math.min(2.2, Math.max(0.15, scale * factor));
+      const ratio = nextScale / scale;
+      panX = px - (px - panX) * ratio;
+      panY = py - (py - panY) * ratio;
+      scale = nextScale;
+      applyTransform(false);
+    }
+
+    function panToNode(nodeId) {
+      const el = nodeEls.get(nodeId);
+      if (!el) return;
+      const box = getWorldOffset(el);
+      const drawerOffset = drawerEl.classList.contains("open") ? drawerEl.offsetWidth : 0;
+      const visibleW = viewportEl.clientWidth - drawerOffset;
+      const visibleH = viewportEl.clientHeight;
+
+      const targetScale = Math.max(scale, 0.85);
+      scale = Math.min(1.15, targetScale);
+
+      const cx = box.x + box.w * 0.5;
+      const cy = box.y + box.h * 0.5;
+      panX = visibleW * 0.5 - cx * scale;
+      panY = visibleH * 0.5 - cy * scale;
+      applyTransform(true);
+    }
+
+    let isPanning = false;
+    let didDrag = false;
+    let startX = 0;
+    let startY = 0;
+    let startPanX = 0;
+    let startPanY = 0;
+
+    viewportEl.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      isPanning = true;
+      didDrag = false;
+      startX = e.clientX;
+      startY = e.clientY;
+      startPanX = panX;
+      startPanY = panY;
+      viewportEl.classList.add("panning");
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      if (!isPanning) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) didDrag = true;
+      panX = startPanX + dx;
+      panY = startPanY + dy;
+      applyTransform(false);
+    });
+
+    window.addEventListener("pointerup", () => {
+      if (!isPanning) return;
+      isPanning = false;
+      viewportEl.classList.remove("panning");
+      setTimeout(() => { didDrag = false; }, 0);
+    });
+
+    viewportEl.addEventListener("click", (e) => {
+      if (didDrag) return;
+      if (!e.target.closest(".node-card")) {
+        closeDrawer();
+      }
+    });
+
+    viewportEl.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
+      zoomAt(factor, e.clientX, e.clientY);
+    }, { passive: false });
+
+    document.getElementById("btn-zoom-in").addEventListener("click", () => {
+      const rect = viewportEl.getBoundingClientRect();
+      zoomAt(1.2, rect.left + rect.width / 2, rect.top + rect.height / 2);
+    });
+    document.getElementById("btn-zoom-out").addEventListener("click", () => {
+      const rect = viewportEl.getBoundingClientRect();
+      zoomAt(1 / 1.2, rect.left + rect.width / 2, rect.top + rect.height / 2);
+    });
+    document.getElementById("btn-zoom-fit").addEventListener("click", () => fitView(true));
+    document.getElementById("btn-fit-header").addEventListener("click", () => fitView(true));
+
+    // --- Side Drawer ---
+    function openNodeDrawer(nodeId) {
+      const node = nodeMap.get(nodeId);
+      if (!node) return;
+      selectedNodeId = nodeId;
+      updateHighlightState();
+
+      const typeMeta = ARCHITECTURE_DATA.types[node.type] || { label: node.type, color: "#64748b", bg: "#f1f5f9" };
+      const stage = stageMap.get(node.stageId);
+
+      const badgeEl = document.getElementById("drawer-type-badge");
+      badgeEl.style.setProperty("--badge-color", typeMeta.color);
+      badgeEl.style.setProperty("--badge-bg", typeMeta.bg);
+      document.getElementById("drawer-type-text").textContent = typeMeta.label;
+      document.getElementById("drawer-stage-pill").textContent = stage ? `${stage.number}: ${stage.title}` : "";
+      document.getElementById("drawer-title").textContent = node.title;
+
+      const upstream = ARCHITECTURE_DATA.edges
+        .filter(e => e.to === nodeId)
+        .map(e => ({ node: nodeMap.get(e.from), label: e.label }))
+        .filter(x => x.node);
+
+      const downstream = ARCHITECTURE_DATA.edges
+        .filter(e => e.from === nodeId)
+        .map(e => ({ node: nodeMap.get(e.to), label: e.label }))
+        .filter(x => x.node);
+
+      const renderChips = (items) => {
+        if (!items.length) return `<span class="empty-steps">None</span>`;
+        return `<div class="chips-wrap">${items.map(({ node: target, label }) => {
+          const tm = ARCHITECTURE_DATA.types[target.type] || { color: "#64748b" };
+          return `
+            <button class="step-chip" data-jump-id="${target.id}">
+              <span class="chip-dot" style="background:${tm.color}"></span>
+              <span>${escapeHtml(target.title)}</span>
+              ${label ? `<span class="chip-edge-tag">· ${escapeHtml(label)}</span>` : ""}
+            </button>
+          `;
+        }).join("")}</div>`;
+      };
+
+      drawerBodyEl.innerHTML = `
+        <section class="drawer-section">
+          <h3 class="drawer-section-title">What it is</h3>
+          <p class="drawer-prose">${escapeHtml(node.whatItIs)}</p>
+          ${node.analogy ? `<div class="analogy-box"><strong>Think of it like:</strong> ${escapeHtml(node.analogy)}</div>` : ""}
+        </section>
+
+        <section class="drawer-section">
+          <h3 class="drawer-section-title">Key Details &amp; Why It's Useful</h3>
+          <ul class="drawer-list">
+            ${node.keyDetails.map(d => `<li>${d}</li>`).join("")}
+          </ul>
+        </section>
+
+        <section class="drawer-section">
+          <h3 class="drawer-section-title">Inputs &amp; Outputs</h3>
+          <ul class="drawer-list">
+            ${node.inputs.map(i => `<li><span class="io-label">Gets:</span> ${i}</li>`).join("")}
+            ${node.outputs.map(o => `<li><span class="io-label">Sends:</span> ${o}</li>`).join("")}
+          </ul>
+        </section>
+
+        <section class="drawer-section">
+          <h3 class="drawer-section-title">Connected Steps</h3>
+          <div class="chips-group">
+            <div>
+              <div class="chips-sublabel">Upstream (&larr;)</div>
+              ${renderChips(upstream)}
+            </div>
+            <div>
+              <div class="chips-sublabel">Downstream (&rarr;)</div>
+              ${renderChips(downstream)}
+            </div>
+          </div>
+        </section>
+      `;
+
+      drawerBodyEl.querySelectorAll("[data-jump-id]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const targetId = btn.getAttribute("data-jump-id");
+          openNodeDrawer(targetId);
+          panToNode(targetId);
+        });
+      });
+
+      drawerEl.classList.add("open");
+      drawerEl.setAttribute("aria-hidden", "false");
+      document.body.classList.add("drawer-open");
+      drawerBodyEl.scrollTop = 0;
+    }
+
+    function closeDrawer() {
+      if (!selectedNodeId && !drawerEl.classList.contains("open")) return;
+      selectedNodeId = null;
+      drawerEl.classList.remove("open");
+      drawerEl.setAttribute("aria-hidden", "true");
+      document.body.classList.remove("drawer-open");
+      updateHighlightState();
+    }
+
+    document.getElementById("drawer-close").addEventListener("click", closeDrawer);
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeDrawer();
+    });
+
+    function init() {
+      renderEdges();
+      fitView(false);
+    }
+
+    window.addEventListener("resize", () => {
+      renderEdges();
+    });
+
+    requestAnimationFrame(init);
+  </script>
+</body>
+</html>

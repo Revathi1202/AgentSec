@@ -1,0 +1,123 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: agentsec-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-agentsec}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agentsec_dev_pw}
+      POSTGRES_DB: ${POSTGRES_DB:-agentsec}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-agentsec} -d $${POSTGRES_DB:-agentsec}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: agentsec-redis
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      args:
+        INSTALL_PLAYWRIGHT: ${INSTALL_PLAYWRIGHT:-false}
+    container_name: agentsec-backend
+    command: sh -c "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-agentsec}:${POSTGRES_PASSWORD:-agentsec_dev_pw}@postgres:5432/${POSTGRES_DB:-agentsec}
+      DATABASE_SYNC_URL: postgresql+psycopg2://${POSTGRES_USER:-agentsec}:${POSTGRES_PASSWORD:-agentsec_dev_pw}@postgres:5432/${POSTGRES_DB:-agentsec}
+      REDIS_URL: redis://redis:6379/0
+      PLATFORM_MASTER_KEY: ${PLATFORM_MASTER_KEY:-dev-master-key-change-in-prod-32bytes!!}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-jwt-secret-change-in-prod-32bytes!!}
+      AUTH_REQUIRED: ${AUTH_REQUIRED:-true}
+      ALLOW_LOCALHOST_TARGETS: ${ALLOW_LOCALHOST_TARGETS:-true}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:5173}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      JUDGE_LLM_MODEL: ${JUDGE_LLM_MODEL:-}
+      JUDGE_LLM_API_KEY: ${JUDGE_LLM_API_KEY:-}
+      ENABLE_LLM_JUDGE: ${ENABLE_LLM_JUDGE:-true}
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    volumes:
+      - artifacts_data:/app/artifacts
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  worker:
+    build:
+      context: ./backend
+      args:
+        INSTALL_PLAYWRIGHT: ${INSTALL_PLAYWRIGHT:-false}
+    container_name: agentsec-worker
+    command: ["arq", "app.worker.WorkerSettings"]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-agentsec}:${POSTGRES_PASSWORD:-agentsec_dev_pw}@postgres:5432/${POSTGRES_DB:-agentsec}
+      DATABASE_SYNC_URL: postgresql+psycopg2://${POSTGRES_USER:-agentsec}:${POSTGRES_PASSWORD:-agentsec_dev_pw}@postgres:5432/${POSTGRES_DB:-agentsec}
+      REDIS_URL: redis://redis:6379/0
+      PLATFORM_MASTER_KEY: ${PLATFORM_MASTER_KEY:-dev-master-key-change-in-prod-32bytes!!}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-jwt-secret-change-in-prod-32bytes!!}
+      AUTH_REQUIRED: ${AUTH_REQUIRED:-true}
+      ALLOW_LOCALHOST_TARGETS: ${ALLOW_LOCALHOST_TARGETS:-true}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:5173}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      JUDGE_LLM_MODEL: ${JUDGE_LLM_MODEL:-}
+      JUDGE_LLM_API_KEY: ${JUDGE_LLM_API_KEY:-}
+      ENABLE_LLM_JUDGE: ${ENABLE_LLM_JUDGE:-true}
+    volumes:
+      - artifacts_data:/app/artifacts
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: agentsec-frontend
+    ports:
+      - "${FRONTEND_PORT:-5173}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  mock-target-agent:
+    build:
+      context: ./mock-target-agent
+    container_name: agentsec-mock-target
+    environment:
+      MOCK_AGENT_TOKEN: ${MOCK_AGENT_TOKEN:-mock-secret-token-2026}
+    ports:
+      - "${MOCK_AGENT_PORT:-8090}:8090"
+
+volumes:
+  postgres_data:
+  artifacts_data:
